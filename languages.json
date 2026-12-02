@@ -1,0 +1,52 @@
+{
+  "languages": [
+    {
+      "code": "eng",
+      "name": "English",
+      "native_name": "English",
+      "enabled": true,
+      "default_selected": true
+    },
+    {
+      "code": "kor",
+      "name": "Korean",
+      "native_name": "한국어",
+      "enabled": true,
+      "default_selected": true
+    },
+    {
+      "code": "jpn",
+      "name": "Japanese",
+      "native_name": "日本語",
+      "enabled": true,
+      "default_selected": false
+    },
+    {
+      "code": "chi_sim",
+      "name": "Chinese (Simplified)",
+      "native_name": "简体中文",
+      "enabled": true,
+      "default_selected": false
+    },
+    {
+      "code": "chi_tra",
+      "name": "Chinese (Traditional)",
+      "native_name": "繁體中文",
+      "enabled": true,
+      "default_selected": false
+    }
+  ],
+  "available_catalog": [
+    { "code": "fra", "name": "French", "native_name": "Français" },
+    { "code": "deu", "name": "German", "native_name": "Deutsch" },
+    { "code": "spa", "name": "Spanish", "native_name": "Español" },
+    { "code": "ita", "name": "Italian", "native_name": "Italiano" },
+    { "code": "por", "name": "Portuguese", "native_name": "Português" },
+    { "code": "rus", "name": "Russian", "native_name": "Русский" },
+    { "code": "vie", "name": "Vietnamese", "native_name": "Tiếng Việt" },
+    { "code": "tha", "name": "Thai", "native_name": "ไทย" },
+    { "code": "ara", "name": "Arabic", "native_name": "العربية" },
+    { "code": "hin", "name": "Hindi", "native_name": "हिन्दी" },
+    { "code": "ind", "name": "Indonesian", "native_name": "Bahasa Indonesia" }
+  ]
+}

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocScan Studio — 문서 왜곡 보정 & 다국어 OCR</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">DS</div>
+      <div>
+        <h1>DocScan Studio</h1>
+        <p class="subtitle">문서 수평·왜곡 자동 검토/보정 &amp; 확장형 다국어 OCR</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="openLangModalBtn" class="btn btn-secondary" type="button">
+        + 언어 추가 / 관리
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left Sidebar: Upload & Settings -->
+    <aside class="sidebar">
+      <section class="card">
+        <h2>1. 문서 업로드</h2>
+        <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="파일 선택 또는 드래그 앤 드롭">
+          <input id="fileInput" type="file" accept=".pdf,.jpg,.jpeg,.png" hidden />
+          <div class="drop-icon">📄</div>
+          <p class="drop-title">PDF, JPG, JPEG, PNG 파일</p>
+          <p class="drop-hint">여기로 드래그하거나 클릭하여 선택</p>
+          <p id="selectedFileName" class="selected-file"></p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. 검토 및 보정 옵션</h2>
+        <label class="toggle-row">
+          <span>원근/사다리꼴 자동 보정</span>
+          <input id="autoPerspective" type="checkbox" checked />
+        </label>
+        <label class="toggle-row">
+          <span>수평 기울기 자동 보정 (Deskew)</span>
+          <input id="autoDeskew" type="checkbox" checked />
+        </label>
+
+        <div class="field">
+          <label for="manualAngle">수동 회전 각도 미세조정 (°)</label>
+          <div class="angle-row">
+            <input id="manualAngle" type="number" step="0.1" min="-45" max="45" placeholder="자동 감지 사용" />
+            <button id="clearAngleBtn" class="btn btn-ghost btn-sm" type="button">초기화</button>
+          </div>
+          <small class="hint">비워두면 자동 감지된 각도가 적용됩니다.</small>
+        </div>
+
+        <div class="field">
+          <label for="enhanceMode">문서 화질 보정</label>
+          <select id="enhanceMode">
+            <option value="clean" selected>스캔 문서 최적화 (그림자 제거 + 선명화)</option>
+            <option value="none">원본 색상 유지 (기하 보정만)</option>
+            <option value="grayscale">그레이스케일 (명암 개선)</option>
+            <option value="bw">흑백 이진화 (고대비 문서)</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header-row">
+          <h2>3. OCR 언어 설정</h2>
+          <label class="inline-check">
+            <input id="doOcr" type="checkbox" checked />
+            <span>OCR 실행</span>
+          </label>
+        </div>
+        <div id="languageChips" class="lang-chips"></div>
+        <p class="hint">여러 언어를 동시에 선택할 수 있습니다 (예: 한국어 + English).</p>
+      </section>
+
+      <div class="action-stack">
+        <button id="processBtn" class="btn btn-primary btn-lg" type="button" disabled>
+          문서 검토 및 보정 시작
+        </button>
+        <button id="reprocessBtn" class="btn btn-secondary" type="button" hidden>
+          현재 파일에 설정 다시 적용
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace: Inspection, Preview, OCR -->
+    <section class="workspace">
+      <div id="emptyState" class="empty-state card">
+        <div class="empty-icon">🔍</div>
+        <h2>문서를 업로드하면 자동으로 상태를 검토합니다</h2>
+        <p>
+          수평 기울기(Deskew), 사다리꼴 원근 왜곡, 조명/선명도를 분석해 보정하고,<br />
+          영어 · 한국어 · 일본어 · 중국어(간체/번체) 및 추가 언어로 OCR을 수행합니다.
+        </p>
+      </div>
+
+      <div id="loadingBanner" class="loading-banner card" hidden>
+        <div class="spinner"></div>
+        <div>
+          <strong id="loadingText">문서를 검토하고 보정하는 중입니다...</strong>
+          <p class="hint">PDF 페이지 수와 OCR 언어 조합에 따라 수 초가 걸릴 수 있습니다.</p>
+        </div>
+      </div>
+
+      <div id="errorBanner" class="error-banner" hidden></div>
+
+      <div id="resultsArea" hidden>
+        <!-- Page bar & downloads -->
+        <div class="toolbar card">
+          <div class="page-nav">
+            <label for="pageSelect">페이지:</label>
+            <select id="pageSelect"></select>
+            <span id="pageCountLabel" class="hint"></span>
+          </div>
+          <div class="download-group">
+            <a id="dlPdfBtn" class="btn btn-primary btn-sm" href="#" download>보정 PDF</a>
+            <a id="dlPngBtn" class="btn btn-secondary btn-sm" href="#" download>현재 PNG</a>
+            <a id="dlZipBtn" class="btn btn-secondary btn-sm" href="#" download>전체 ZIP</a>
+            <a id="dlTxtBtn" class="btn btn-secondary btn-sm" href="#" download>OCR TXT</a>
+          </div>
+        </div>
+
+        <!-- Inspection Report -->
+        <div class="card inspection-card">
+          <div class="card-header-row">
+            <h2>문서 검토 리포트</h2>
+            <div id="issueBadges" class="badges"></div>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric">
+              <span class="metric-label">감지된 기울기</span>
+              <strong id="mSkew">-</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">적용된 회전</span>
+              <strong id="mApplied">-</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">원근 왜곡</span>
+              <strong id="mPerspective">-</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">해상도 (보정 후)</span>
+              <strong id="mSize">-</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">밝기 / 선명도</span>
+              <strong id="mQuality">-</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Before / After Preview -->
+        <div class="card preview-card">
+          <div class="card-header-row">
+            <h2>보정 전 / 후 비교</h2>
+            <div class="view-tabs" role="tablist">
+              <button class="tab-btn active" data-view="split" type="button">나란히 보기</button>
+              <button class="tab-btn" data-view="after" type="button">보정 후만 보기</button>
+              <button class="tab-btn" data-view="before" type="button">원본만 보기</button>
+            </div>
+          </div>
+          <div id="previewGrid" class="preview-grid view-split">
+            <figure class="preview-pane pane-before">
+              <figcaption>원본 (Before)</figcaption>
+              <div class="img-wrap"><img id="beforeImg" alt="원본 문서 미리보기" /></div>
+            </figure>
+            <figure class="preview-pane pane-after">
+              <figcaption>보정 결과 (After)</figcaption>
+              <div class="img-wrap"><img id="afterImg" alt="보정된 문서 미리보기" /></div>
+            </figure>
+          </div>
+        </div>
+
+        <!-- OCR Result -->
+        <div id="ocrCard" class="card ocr-card">
+          <div class="card-header-row">
+            <div>
+              <h2>OCR 텍스트 추출 결과</h2>
+              <p id="ocrStats" class="hint"></p>
+            </div>
+            <div class="ocr-actions">
+              <button id="copyPageOcrBtn" class="btn btn-secondary btn-sm" type="button">현재 페이지 복사</button>
+              <button id="copyAllOcrBtn" class="btn btn-secondary btn-sm" type="button">전체 페이지 복사</button>
+            </div>
+          </div>
+          <textarea id="ocrOutput" class="ocr-textarea" rows="12" readonly placeholder="추출된 텍스트가 여기에 표시됩니다."></textarea>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add / Manage Languages Modal -->
+  <dialog id="langModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>OCR 언어 추가 및 관리</h2>
+        <button id="closeLangModalBtn" class="btn btn-ghost btn-sm" type="button" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <section class="modal-section">
+          <h3>설치된 언어</h3>
+          <div id="installedLangList" class="lang-table"></div>
+        </section>
+
+        <section class="modal-section">
+          <h3>추가 가능한 언어 (원클릭 설치)</h3>
+          <p class="hint">Tesseract <code>tessdata_fast</code>에서 언어팩을 다운로드해 즉시 활성화합니다.</p>
+          <div id="catalogLangList" class="catalog-grid"></div>
+        </section>
+
+        <section class="modal-section">
+          <h3>직접 언어 코드 설치 또는 <code>.traineddata</code> 업로드</h3>
+          <form id="customInstallForm" class="inline-form">
+            <input id="customCode" type="text" placeholder="코드 (예: nld, pol)" required />
+            <input id="customName" type="text" placeholder="표시 이름 (예: Dutch)" />
+            <button class="btn btn-primary btn-sm" type="submit">온라인 설치</button>
+          </form>
+          <form id="uploadLangForm" class="inline-form" style="margin-top: 10px;">
+            <input id="uploadCode" type="text" placeholder="언어 코드" required />
+            <input id="uploadName" type="text" placeholder="언어 이름" required />
+            <input id="uploadFile" type="file" accept=".traineddata" required />
+            <button class="btn btn-secondary btn-sm" type="submit">파일 업로드</button>
+          </form>
+          <p id="langModalStatus" class="hint"></p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>

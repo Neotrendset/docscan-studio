@@ -1,0 +1,10 @@
+services:
+  docscan-studio:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./tessdata:/app/tessdata
+      - ./languages.json:/app/languages.json
+      - ./jobs:/app/jobs
+    restart: unless-stopped
