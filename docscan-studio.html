@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocScan Studio — 단일 HTML 문서 보정 &amp; 다국어 OCR</title>
+  <!-- Client-side libraries (PDF.js, jsPDF, Tesseract.js) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --border: #dfe4ec;
+      --text: #18202c;
+      --muted: #5c6778;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --secondary-bg: #eef2f7;
+      --success-bg: #e7f6ec;
+      --success-text: #157347;
+      --warn-bg: #fff4e5;
+      --warn-text: #9a5b00;
+      --error-bg: #fdecec;
+      --error-text: #b42318;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: var(--primary); color: #fff; font-weight: 800;
+      display: grid; place-items: center; letter-spacing: -0.5px;
+    }
+    .brand h1 { margin: 0; font-size: 1.125rem; }
+    .subtitle { margin: 0; font-size: 0.82rem; color: var(--muted); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      max-width: 1520px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+    }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .sidebar, .workspace { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 0.98rem; font-weight: 700; }
+
+    .card-header-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .card-header-row h2 { margin: 0; }
+
+    .drop-zone {
+      border: 2px dashed #b9c5d8; border-radius: 10px;
+      padding: 22px 14px; text-align: center; cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: #f0f6ff; }
+    .drop-icon { font-size: 1.8rem; margin-bottom: 6px; }
+    .drop-title { margin: 0; font-weight: 600; font-size: 0.92rem; }
+    .drop-hint { margin: 4px 0 0; font-size: 0.8rem; color: var(--muted); }
+    .selected-file { margin: 10px 0 0; font-size: 0.84rem; font-weight: 600; color: var(--primary); word-break: break-all; }
+
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 0; font-size: 0.9rem; cursor: pointer;
+    }
+
+    .field { margin-top: 12px; }
+    .field label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; }
+    .field input[type="number"], .field select, .inline-form input[type="text"], .page-nav select {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 0.88rem; background: #fff; color: var(--text);
+    }
+    .angle-row { display: flex; gap: 6px; }
+    .hint { margin: 4px 0 0; font-size: 0.78rem; color: var(--muted); }
+    .inline-check { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; cursor: pointer; }
+
+    .lang-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+    .lang-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--secondary-bg); font-size: 0.82rem; cursor: pointer;
+      user-select: none; transition: all 0.15s;
+    }
+    .lang-chip.selected {
+      background: #dbeafe; border-color: var(--primary); color: #1e40af; font-weight: 600;
+    }
+
+    .action-stack { display: flex; flex-direction: column; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid transparent; border-radius: 8px; padding: 9px 14px;
+      font-size: 0.88rem; font-weight: 600; cursor: pointer; text-decoration: none;
+      transition: background-color 0.15s, opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-lg { padding: 12px 16px; font-size: 0.95rem; }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary { background: var(--secondary-bg); color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: #e2e8f0; }
+    .btn-ghost { background: transparent; color: var(--muted); }
+    .btn-ghost:hover { background: var(--secondary-bg); }
+
+    .empty-state { text-align: center; padding: 56px 24px; }
+    .empty-icon { font-size: 2.6rem; margin-bottom: 10px; }
+
+    .loading-banner { display: flex; align-items: center; gap: 14px; }
+    .spinner {
+      width: 24px; height: 24px; border: 3px solid var(--border);
+      border-top-color: var(--primary); border-radius: 50%;
+      animation: spin 0.8s linear infinite; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-banner {
+      background: var(--error-bg); color: var(--error-text);
+      border: 1px solid #f5c2c0; border-radius: var(--radius);
+      padding: 12px 16px; font-size: 0.9rem;
+    }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .page-nav { display: flex; align-items: center; gap: 8px; }
+    .page-nav select { width: auto; min-width: 110px; }
+    .download-group { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge { font-size: 0.78rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
+    .badge-ok { background: var(--success-bg); color: var(--success-text); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .metric { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+    .metric-label { display: block; font-size: 0.75rem; color: var(--muted); }
+    .metric strong { font-size: 0.95rem; }
+
+    .view-tabs { display: flex; gap: 4px; background: var(--secondary-bg); padding: 3px; border-radius: 8px; }
+    .tab-btn {
+      border: none; background: transparent; padding: 5px 10px; border-radius: 6px;
+      font-size: 0.8rem; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    .tab-btn.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+
+    .preview-grid { display: grid; gap: 14px; }
+    .preview-grid.view-split { grid-template-columns: 1fr 1fr; }
+    .preview-grid.view-after .pane-before,
+    .preview-grid.view-before .pane-after { display: none; }
+    @media (max-width: 768px) {
+      .preview-grid.view-split { grid-template-columns: 1fr; }
+    }
+
+    .preview-pane { margin: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #f8fafc; }
+    .preview-pane figcaption {
+      padding: 8px 12px; font-size: 0.82rem; font-weight: 600;
+      background: var(--secondary-bg); border-bottom: 1px solid var(--border);
+    }
+    .img-wrap { padding: 10px; display: flex; justify-content: center; align-items: center; max-height: 640px; overflow: auto; }
+    .img-wrap img { max-width: 100%; height: auto; border-radius: 4px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08); }
+
+    .ocr-actions { display: flex; gap: 8px; }
+    .ocr-textarea {
+      width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem; line-height: 1.6; resize: vertical; background: #fbfcfe; color: var(--text);
+    }
+
+    dialog.modal {
+      border: none; border-radius: 14px; padding: 0; width: min(720px, 94vw);
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    }
+    dialog.modal::backdrop { background: rgba(15, 23, 42, 0.45); }
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+    }
+    .modal-header h2 { margin: 0; font-size: 1.05rem; }
+    .modal-body { padding: 18px 20px; max-height: 75vh; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+    .modal-section h3 { margin: 0 0 8px; font-size: 0.92rem; }
+    .lang-table, .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+    .lang-row-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.84rem;
+    }
+    .inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .inline-form input[type="text"] { flex: 1; min-width: 120px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">DS</div>
+      <div>
+        <h1>DocScan Studio (Single HTML)</h1>
+        <p class="subtitle">서버 없이 브라우저에서 바로 실행되는 문서 수평/왜곡 보정 &amp; 다국어 OCR</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="openLangModalBtn" class="btn btn-secondary" type="button">+ 언어 추가 / 관리</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card">
+        <h2>1. 문서 업로드</h2>
+        <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="파일 선택 또는 드래그 앤 드롭">
+          <input id="fileInput" type="file" accept=".pdf,.jpg,.jpeg,.png" hidden />
+          <div class="drop-icon">📄</div>
+          <p class="drop-title">PDF, JPG, JPEG, PNG 파일</p>
+          <p class="drop-hint">여기로 드래그하거나 클릭하여 선택</p>
+          <p id="selectedFileName" class="selected-file"></p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. 검토 및 보정 옵션</h2>
+        <label class="toggle-row">
+          <span>원근/사다리꼴 자동 보정</span>
+          <input id="autoPerspective" type="checkbox" checked />
+        </label>
+        <label class="toggle-row">
+          <span>수평 기울기 자동 보정 (Deskew)</span>
+          <input id="autoDeskew" type="checkbox" checked />
+        </label>
+
+        <div class="field">
+          <label for="manualAngle">수동 회전 각도 미세조정 (°)</label>
+          <div class="angle-row">
+            <input id="manualAngle" type="number" step="0.1" min="-45" max="45" placeholder="자동 감지 사용" />
+            <button id="clearAngleBtn" class="btn btn-ghost btn-sm" type="button">초기화</button>
+          </div>
+          <small class="hint">비워두면 자동 감지된 각도가 적용됩니다.</small>
+        </div>
+
+        <div class="field">
+          <label for="enhanceMode">문서 화질 보정</label>
+          <select id="enhanceMode">
+            <option value="clean" selected>스캔 문서 최적화 (그림자 완화 + 선명화)</option>
+            <option value="none">원본 색상 유지 (기하 보정만)</option>
+            <option value="grayscale">그레이스케일 (명암 개선)</option>
+            <option value="bw">흑백 이진화 (고대비 문서)</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header-row">
+          <h2>3. OCR 언어 설정</h2>
+          <label class="inline-check">
+            <input id="doOcr" type="checkbox" checked />
+            <span>OCR 실행</span>
+          </label>
+        </div>
+        <div id="languageChips" class="lang-chips"></div>
+        <p class="hint">여러 언어를 동시에 선택할 수 있습니다 (예: 한국어 + English).</p>
+      </section>
+
+      <div class="action-stack">
+        <button id="processBtn" class="btn btn-primary btn-lg" type="button" disabled>
+          문서 검토 및 보정 시작
+        </button>
+        <button id="reprocessBtn" class="btn btn-secondary" type="button" hidden>
+          현재 파일에 설정 다시 적용
+        </button>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <div id="emptyState" class="empty-state card">
+        <div class="empty-icon">🔍</div>
+        <h2>문서를 업로드하면 브라우저에서 즉시 검토·보정합니다</h2>
+        <p>
+          수평 기울기(Deskew), 사다리꼴 원근 왜곡, 밝기/선명도를 분석해 보정하고,<br />
+          영어 · 한국어 · 일본어 · 중국어(간체/번체) 및 추가 언어로 OCR을 수행합니다.
+        </p>
+      </div>
+
+      <div id="loadingBanner" class="loading-banner card" hidden>
+        <div class="spinner"></div>
+        <div>
+          <strong id="loadingText">문서를 검토하고 보정하는 중입니다...</strong>
+          <p id="loadingSub" class="hint">첫 OCR 실행 시 선택한 언어 데이터를 브라우저에 캐시합니다.</p>
+        </div>
+      </div>
+
+      <div id="errorBanner" class="error-banner" hidden></div>
+
+      <div id="resultsArea" hidden>
+        <div class="toolbar card">
+          <div class="page-nav">
+            <label for="pageSelect">페이지:</label>
+            <select id="pageSelect"></select>
+            <span id="pageCountLabel" class="hint"></span>
+          </div>
+          <div class="download-group">
+            <button id="dlPdfBtn" class="btn btn-primary btn-sm" type="button">보정 PDF</button>
+            <button id="dlPngBtn" class="btn btn-secondary btn-sm" type="button">현재 PNG</button>
+            <button id="dlTxtBtn" class="btn btn-secondary btn-sm" type="button">OCR TXT</button>
+          </div>
+        </div>
+
+        <div class="card inspection-card">
+          <div class="card-header-row">
+            <h2>문서 검토 리포트</h2>
+            <div id="issueBadges" class="badges"></div>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric">
+              <span class="metric-label">감지된 기울기</span>
+              <strong id="mSkew">-</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">적용된 회전</span>
+              <strong id="mApplied">-</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">원근 왜곡</span>
+              <strong id="mPerspective">-</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">해상도 (보정 후)</span>
+              <strong id="mSize">-</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">밝기 / 선명도</span>
+              <strong id="mQuality">-</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="card preview-card">
+          <div class="card-header-row">
+            <h2>보정 전 / 후 비교</h2>
+            <div class="view-tabs" role="tablist">
+              <button class="tab-btn active" data-view="split" type="button">나란히 보기</button>
+              <button class="tab-btn" data-view="after" type="button">보정 후만 보기</button>
+              <button class="tab-btn" data-view="before" type="button">원본만 보기</button>
+            </div>
+          </div>
+          <div id="previewGrid" class="preview-grid view-split">
+            <figure class="preview-pane pane-before">
+              <figcaption>원본 (Before)</figcaption>
+              <div class="img-wrap"><img id="beforeImg" alt="원본 문서 미리보기" /></div>
+            </figure>
+            <figure class="preview-pane pane-after">
+              <figcaption>보정 결과 (After)</figcaption>
+              <div class="img-wrap"><img id="afterImg" alt="보정된 문서 미리보기" /></div>
+            </figure>
+          </div>
+        </div>
+
+        <div id="ocrCard" class="card ocr-card">
+          <div class="card-header-row">
+            <div>
+              <h2>OCR 텍스트 추출 결과</h2>
+              <p id="ocrStats" class="hint"></p>
+            </div>
+            <div class="ocr-actions">
+              <button id="copyPageOcrBtn" class="btn btn-secondary btn-sm" type="button">현재 페이지 복사</button>
+              <button id="copyAllOcrBtn" class="btn btn-secondary btn-sm" type="button">전체 페이지 복사</button>
+            </div>
+          </div>
+          <textarea id="ocrOutput" class="ocr-textarea" rows="12" readonly placeholder="추출된 텍스트가 여기에 표시됩니다."></textarea>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="langModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>OCR 언어 추가 및 관리</h2>
+        <button id="closeLangModalBtn" class="btn btn-ghost btn-sm" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <section class="modal-section">
+          <h3>활성화된 언어</h3>
+          <div id="installedLangList" class="lang-table"></div>
+        </section>
+
+        <section class="modal-section">
+          <h3>추가 가능한 언어 (원클릭 추가)</h3>
+          <p class="hint">선택 시 Tesseract.js가 해당 언어 모델(.traineddata)을 자동으로 로드합니다.</p>
+          <div id="catalogLangList" class="catalog-grid"></div>
+        </section>
+
+        <section class="modal-section">
+          <h3>직접 Tesseract 언어 코드 추가</h3>
+          <form id="customInstallForm" class="inline-form">
+            <input id="customCode" type="text" placeholder="코드 (예: nld, pol, tur)" required />
+            <input id="customName" type="text" placeholder="표시 이름 (예: Dutch)" />
+            <button class="btn btn-primary btn-sm" type="submit">언어 추가</button>
+          </form>
+          <p id="langModalStatus" class="hint"></p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const DEFAULT_LANGUAGES = [
+      { code: "eng", name: "English", native_name: "English", default_selected: true },
+      { code: "kor", name: "Korean", native_name: "한국어", default_selected: true },
+      { code: "jpn", name: "Japanese", native_name: "日本語", default_selected: false },
+      { code: "chi_sim", name: "Chinese (Simplified)", native_name: "简体中文", default_selected: false },
+      { code: "chi_tra", name: "Chinese (Traditional)", native_name: "繁體中文", default_selected: false },
+    ];
+
+    const LANGUAGE_CATALOG = [
+      { code: "fra", name: "French", native_name: "Français" },
+      { code: "deu", name: "German", native_name: "Deutsch" },
+      { code: "spa", name: "Spanish", native_name: "Español" },
+      { code: "ita", name: "Italian", native_name: "Italiano" },
+      { code: "por", name: "Portuguese", native_name: "Português" },
+      { code: "rus", name: "Russian", native_name: "Русский" },
+      { code: "vie", name: "Vietnamese", native_name: "Tiếng Việt" },
+      { code: "tha", name: "Thai", native_name: "ไทย" },
+      { code: "ara", name: "Arabic", native_name: "العربية" },
+      { code: "hin", name: "Hindi", native_name: "हिन्दी" },
+      { code: "ind", name: "Indonesian", native_name: "Bahasa Indonesia" },
+    ];
+
+    const STORAGE_KEY = "docscan_studio_languages_v1";
+
+    function loadSavedLanguages() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (_) {}
+      return DEFAULT_LANGUAGES.map((l) => ({ ...l }));
+    }
+
+    function saveLanguages(langs) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(langs));
+      } catch (_) {}
+    }
+
+    const state = {
+      file: null,
+      rawCanvases: [],
+      inspections: [],
+      pages: [],
+      combinedText: "",
+      currentPage: 0,
+      languages: loadSavedLanguages(),
+      selectedLangs: new Set(["eng", "kor"]),
+    };
+
+    const els = {
+      dropZone: document.getElementById("dropZone"),
+      fileInput: document.getElementById("fileInput"),
+      selectedFileName: document.getElementById("selectedFileName"),
+      autoPerspective: document.getElementById("autoPerspective"),
+      autoDeskew: document.getElementById("autoDeskew"),
+      manualAngle: document.getElementById("manualAngle"),
+      clearAngleBtn: document.getElementById("clearAngleBtn"),
+      enhanceMode: document.getElementById("enhanceMode"),
+      doOcr: document.getElementById("doOcr"),
+      languageChips: document.getElementById("languageChips"),
+      processBtn: document.getElementById("processBtn"),
+      reprocessBtn: document.getElementById("reprocessBtn"),
+      emptyState: document.getElementById("emptyState"),
+      loadingBanner: document.getElementById("loadingBanner"),
+      loadingText: document.getElementById("loadingText"),
+      loadingSub: document.getElementById("loadingSub"),
+      errorBanner: document.getElementById("errorBanner"),
+      resultsArea: document.getElementById("resultsArea"),
+      pageSelect: document.getElementById("pageSelect"),
+      pageCountLabel: document.getElementById("pageCountLabel"),
+      dlPdfBtn: document.getElementById("dlPdfBtn"),
+      dlPngBtn: document.getElementById("dlPngBtn"),
+      dlTxtBtn: document.getElementById("dlTxtBtn"),
+      issueBadges: document.getElementById("issueBadges"),
+      mSkew: document.getElementById("mSkew"),
+      mApplied: document.getElementById("mApplied"),
+      mPerspective: document.getElementById("mPerspective"),
+      mSize: document.getElementById("mSize"),
+      mQuality: document.getElementById("mQuality"),
+      previewGrid: document.getElementById("previewGrid"),
+      beforeImg: document.getElementById("beforeImg"),
+      afterImg: document.getElementById("afterImg"),
+      ocrCard: document.getElementById("ocrCard"),
+      ocrStats: document.getElementById("ocrStats"),
+      ocrOutput: document.getElementById("ocrOutput"),
+      copyPageOcrBtn: document.getElementById("copyPageOcrBtn"),
+      copyAllOcrBtn: document.getElementById("copyAllOcrBtn"),
+      openLangModalBtn: document.getElementById("openLangModalBtn"),
+      closeLangModalBtn: document.getElementById("closeLangModalBtn"),
+      langModal: document.getElementById("langModal"),
+      installedLangList: document.getElementById("installedLangList"),
+      catalogLangList: document.getElementById("catalogLangList"),
+      customInstallForm: document.getElementById("customInstallForm"),
+      customCode: document.getElementById("customCode"),
+      customName: document.getElementById("customName"),
+      langModalStatus: document.getElementById("langModalStatus"),
+    };
+
+    function showError(msg) {
+      els.errorBanner.textContent = msg;
+      els.errorBanner.hidden = false;
+    }
+
+    function clearError() {
+      els.errorBanner.hidden = true;
+      els.errorBanner.textContent = "";
+    }
+
+    function setLoading(isLoading, text = "문서를 검토하고 보정하는 중입니다...", sub = "") {
+      els.loadingBanner.hidden = !isLoading;
+      els.loadingText.textContent = text;
+      if (sub) els.loadingSub.textContent = sub;
+      els.processBtn.disabled = isLoading || !state.file;
+      els.reprocessBtn.disabled = isLoading || state.rawCanvases.length === 0;
+    }
+
+    // ---------------- Language Management ----------------
+    function renderLanguageChips() {
+      els.languageChips.innerHTML = "";
+      for (const lang of state.languages) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "lang-chip" + (state.selectedLangs.has(lang.code) ? " selected" : "");
+        chip.textContent = `${lang.native_name} (${lang.code})`;
+        chip.addEventListener("click", () => {
+          if (state.selectedLangs.has(lang.code)) {
+            if (state.selectedLangs.size > 1) state.selectedLangs.delete(lang.code);
+          } else {
+            state.selectedLangs.add(lang.code);
+          }
+          renderLanguageChips();
+        });
+        els.languageChips.appendChild(chip);
+      }
+    }
+
+    function renderLanguageModal() {
+      els.installedLangList.innerHTML = "";
+      const activeCodes = new Set(state.languages.map((l) => l.code));
+
+      for (const lang of state.languages) {
+        const row = document.createElement("div");
+        row.className = "lang-row-item";
+        row.innerHTML = `
+          <div>
+            <strong>${lang.native_name}</strong>
+            <div class="hint">${lang.name} (${lang.code})</div>
+          </div>
+          <span class="badge badge-ok">활성</span>
+        `;
+        els.installedLangList.appendChild(row);
+      }
+
+      els.catalogLangList.innerHTML = "";
+      for (const item of LANGUAGE_CATALOG) {
+        if (activeCodes.has(item.code)) continue;
+        const row = document.createElement("div");
+        row.className = "lang-row-item";
+        row.innerHTML = `
+          <div>
+            <strong>${item.native_name}</strong>
+            <div class="hint">${item.name} (${item.code})</div>
+          </div>
+        `;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-secondary btn-sm";
+        btn.textContent = "+ 추가";
+        btn.addEventListener("click", () => addLanguage(item.code, item.name, item.native_name));
+        row.appendChild(btn);
+        els.catalogLangList.appendChild(row);
+      }
+    }
+
+    function addLanguage(code, name = "", nativeName = "") {
+      const clean = code.trim();
+      if (!clean || !/^[a-zA-Z0-9_]+$/.test(clean)) {
+        els.langModalStatus.textContent = "유효한 Tesseract 언어 코드를 입력해 주세요 (예: fra, deu, nld).";
+        return;
+      }
+      if (!state.languages.some((l) => l.code === clean)) {
+        const cat = LANGUAGE_CATALOG.find((c) => c.code === clean);
+        state.languages.push({
+          code: clean,
+          name: name.trim() || (cat ? cat.name : clean.toUpperCase()),
+          native_name: nativeName.trim() || (cat ? cat.native_name : name.trim() || clean.toUpperCase()),
+          default_selected: false,
+        });
+        saveLanguages(state.languages);
+      }
+      state.selectedLangs.add(clean);
+      els.langModalStatus.textContent = `'${clean}' 언어가 추가 및 선택되었습니다.`;
+      renderLanguageChips();
+      renderLanguageModal();
+    }
+
+    // ---------------- File Loading (PDF / JPG / PNG) ----------------
+    async function loadFileToCanvases(file) {
+      const ext = file.name.split(".").pop().toLowerCase();
+      if (["jpg", "jpeg", "png"].includes(ext)) {
+        const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+        const canvas = document.createElement("canvas");
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return [canvas];
+      }
+
+      if (ext === "pdf") {
+        if (!window.pdfjsLib) throw new Error("PDF.js 라이브러리를 불러오지 못했습니다.");
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        const canvases = [];
+        const scale = 2.2; // ~160-200 DPI crisp render
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const viewport = page.getViewport({ scale });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(viewport.width);
+          canvas.height = Math.round(viewport.height);
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          canvases.push(canvas);
+        }
+        return canvases;
+      }
+
+      throw new Error("지원하지 않는 파일 형식입니다. PDF, JPG, JPEG, PNG만 지원합니다.");
+    }
+
+    // ---------------- Image Inspection & Correction (Pure JS) ----------------
+    function toGrayscale(imageData) {
+      const { data, width, height } = imageData;
+      const gray = new Uint8Array(width * height);
+      for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+        gray[j] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+      }
+      return gray;
+    }
+
+    function computeQualityMetrics(gray, width, height) {
+      let sum = 0;
+      for (let i = 0; i < gray.length; i++) sum += gray[i];
+      const brightness = Math.round((sum / gray.length) * 10) / 10;
+
+      // Laplacian variance on strided sample for speed
+      let lapSum = 0;
+      let lapSqSum = 0;
+      let count = 0;
+      const step = Math.max(1, Math.floor(Math.min(width, height) / 400));
+      for (let y = 1; y < height - 1; y += step) {
+        const row = y * width;
+        for (let x = 1; x < width - 1; x += step) {
+          const idx = row + x;
+          const lap = gray[idx - width] + gray[idx + width] + gray[idx - 1] + gray[idx + 1] - 4 * gray[idx];
+          lapSum += lap;
+          lapSqSum += lap * lap;
+          count++;
+        }
+      }
+      const mean = lapSum / Math.max(1, count);
+      const variance = lapSqSum / Math.max(1, count) - mean * mean;
+      return { brightness, sharpness: Math.round(variance * 10) / 10 };
+    }
+
+    function projectionSkewScore(bin, w, h, angleDeg) {
+      const rad = (angleDeg * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const hist = new Float64Array(h);
+
+      for (let y = 0; y < h; y += 2) {
+        const dy = y - cy;
+        for (let x = 0; x < w; x += 2) {
+          if (bin[y * w + x] === 0) continue;
+          const ry = Math.round((x - cx) * sin + dy * cos + cy);
+          if (ry >= 0 && ry < h) hist[ry] += 1;
+        }
+      }
+
+      let score = 0;
+      for (let i = 1; i < h; i++) {
+        const d = hist[i] - hist[i - 1];
+        score += d * d;
+      }
+      return score;
+    }
+
+    function detectSkewAngle(canvas) {
+      const maxDim = 640;
+      const scale = Math.max(canvas.width, canvas.height) > maxDim ? maxDim / Math.max(canvas.width, canvas.height) : 1;
+      const w = Math.max(32, Math.round(canvas.width * scale));
+      const h = Math.max(32, Math.round(canvas.height * scale));
+
+      const tmp = document.createElement("canvas");
+      tmp.width = w;
+      tmp.height = h;
+      const ctx = tmp.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(canvas, 0, 0, w, h);
+      const gray = toGrayscale(ctx.getImageData(0, 0, w, h));
+
+      // Local mean threshold (dark text = 1, background = 0)
+      const bin = new Uint8Array(w * h);
+      const block = 12;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const x0 = Math.max(0, x - block), x1 = Math.min(w - 1, x + block);
+          const y0 = Math.max(0, y - block), y1 = Math.min(h - 1, y + block);
+          // Fast 5-point local background estimate
+          const avg =
+            (gray[y0 * w + x] + gray[y1 * w + x] + gray[y * w + x0] + gray[y * w + x1] + gray[y * w + x]) / 5;
+          if (gray[y * w + x] < avg - 14) bin[y * w + x] = 1;
+        }
+      }
+
+      let bestAngle = 0;
+      let bestScore = -1;
+      for (let a = -15; a <= 15; a += 1.0) {
+        const s = projectionSkewScore(bin, w, h, a);
+        if (s > bestScore) { bestScore = s; bestAngle = a; }
+      }
+      for (let a = bestAngle - 1.2; a <= bestAngle + 1.25; a += 0.2) {
+        const s = projectionSkewScore(bin, w, h, a);
+        if (s > bestScore) { bestScore = s; bestAngle = a; }
+      }
+      for (let a = bestAngle - 0.3; a <= bestAngle + 0.31; a += 0.05) {
+        const s = projectionSkewScore(bin, w, h, a);
+        if (s > bestScore) { bestScore = s; bestAngle = a; }
+      }
+      // Canvas ctx.rotate uses opposite sign to projection rotation
+      return Math.round(-bestAngle * 100) / 100;
+    }
+
+    function detectDocumentQuad(canvas) {
+      // Detect bright paper region against darker background for perspective correction
+      const targetH = 360;
+      const scale = canvas.height > targetH ? targetH / canvas.height : 1;
+      const w = Math.max(40, Math.round(canvas.width * scale));
+      const h = Math.max(40, Math.round(canvas.height * scale));
+
+      const tmp = document.createElement("canvas");
+      tmp.width = w;
+      tmp.height = h;
+      const ctx = tmp.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(canvas, 0, 0, w, h);
+      const gray = toGrayscale(ctx.getImageData(0, 0, w, h));
+
+      // Check border brightness vs center brightness; only run quad if there's a distinct darker border
+      let borderSum = 0, borderCnt = 0;
+      for (let x = 0; x < w; x++) {
+        borderSum += gray[x] + gray[(h - 1) * w + x];
+        borderCnt += 2;
+      }
+      for (let y = 0; y < h; y++) {
+        borderSum += gray[y * w] + gray[y * w + (w - 1)];
+        borderCnt += 2;
+      }
+      const borderAvg = borderSum / borderCnt;
+
+      let centerSum = 0, centerCnt = 0;
+      for (let y = Math.floor(h * 0.3); y < Math.floor(h * 0.7); y++) {
+        for (let x = Math.floor(w * 0.3); x < Math.floor(w * 0.7); x++) {
+          centerSum += gray[y * w + x];
+          centerCnt++;
+        }
+      }
+      const centerAvg = centerSum / Math.max(1, centerCnt);
+      if (centerAvg - borderAvg < 28) return null; // Flat full-bleed scan, no outer background border
+
+      const thresh = borderAvg + (centerAvg - borderAvg) * 0.45;
+      let tl = null, tr = null, br = null, bl = null;
+      let minSum = Infinity, maxSum = -Infinity, minDiff = Infinity, maxDiff = -Infinity;
+      let paperCount = 0;
+
+      for (let y = 2; y < h - 2; y++) {
+        for (let x = 2; x < w - 2; x++) {
+          if (gray[y * w + x] >= thresh) {
+            paperCount++;
+            const s = x + y;
+            const d = x - y;
+            if (s < minSum) { minSum = s; tl = [x / scale, y / scale]; }
+            if (s > maxSum) { maxSum = s; br = [x / scale, y / scale]; }
+            if (d > maxDiff) { maxDiff = d; tr = [x / scale, y / scale]; }
+            if (d < minDiff) { minDiff = d; bl = [x / scale, y / scale]; }
+          }
+        }
+      }
+
+      if (!tl || !tr || !br || !bl) return null;
+      const areaRatio = paperCount / (w * h);
+      if (areaRatio < 0.22 || areaRatio > 0.96) return null;
+
+      const topW = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]);
+      const botW = Math.hypot(br[0] - bl[0], br[1] - bl[1]);
+      const leftH = Math.hypot(bl[0] - tl[0], bl[1] - tl[1]);
+      const rightH = Math.hypot(br[0] - tr[0], br[1] - tr[1]);
+      const widthDiff = Math.abs(topW - botW) / Math.max(1, Math.max(topW, botW));
+      const heightDiff = Math.abs(leftH - rightH) / Math.max(1, Math.max(leftH, rightH));
+
+      if (widthDiff > 0.03 || heightDiff > 0.03 || areaRatio < 0.85) {
+        return [tl, tr, br, bl];
+      }
+      return null;
+    }
+
+    function solveLinear8(A, b) {
+      const n = 8;
+      const M = A.map((row, i) => [...row, b[i]]);
+      for (let col = 0; col < n; col++) {
+        let maxRow = col;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(M[r][col]) > Math.abs(M[maxRow][col])) maxRow = r;
+        }
+        [M[col], M[maxRow]] = [M[maxRow], M[col]];
+        const pivot = M[col][col];
+        if (Math.abs(pivot) < 1e-10) return null;
+        for (let j = col; j <= n; j++) M[col][j] /= pivot;
+        for (let r = 0; r < n; r++) {
+          if (r === col) continue;
+          const factor = M[r][col];
+          for (let j = col; j <= n; j++) M[r][j] -= factor * M[col][j];
+        }
+      }
+      return M.map((row) => row[n]);
+    }
+
+    function warpPerspectiveCanvas(srcCanvas, corners) {
+      const [tl, tr, br, bl] = corners;
+      const outW = Math.round(Math.max(Math.hypot(br[0] - bl[0], br[1] - bl[1]), Math.hypot(tr[0] - tl[0], tr[1] - tl[1])));
+      const outH = Math.round(Math.max(Math.hypot(tr[0] - br[0], tr[1] - br[1]), Math.hypot(tl[0] - bl[0], tl[1] - bl[1])));
+      if (outW < 50 || outH < 50) return srcCanvas;
+
+      // Map destination (u,v) -> source (x,y)
+      const dstPts = [[0, 0], [outW - 1, 0], [outW - 1, outH - 1], [0, outH - 1]];
+      const srcPts = [tl, tr, br, bl];
+      const A = [], b = [];
+      for (let i = 0; i < 4; i++) {
+        const [u, v] = dstPts[i];
+        const [x, y] = srcPts[i];
+        A.push([u, v, 1, 0, 0, 0, -x * u, -x * v]);
+        b.push(x);
+        A.push([0, 0, 0, u, v, 1, -y * u, -y * v]);
+        b.push(y);
+      }
+      const h = solveLinear8(A, b);
+      if (!h) return srcCanvas;
+
+      const srcCtx = srcCanvas.getContext("2d", { willReadFrequently: true });
+      const srcData = srcCtx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
+      const sw = srcCanvas.width, sh = srcCanvas.height, sPix = srcData.data;
+
+      const outCanvas = document.createElement("canvas");
+      outCanvas.width = outW;
+      outCanvas.height = outH;
+      const outCtx = outCanvas.getContext("2d", { willReadFrequently: true });
+      const outImg = outCtx.createImageData(outW, outH);
+      const dPix = outImg.data;
+
+      for (let v = 0; v < outH; v++) {
+        for (let u = 0; u < outW; u++) {
+          const denom = h[6] * u + h[7] * v + 1;
+          const sx = (h[0] * u + h[1] * v + h[2]) / denom;
+          const sy = (h[3] * u + h[4] * v + h[5]) / denom;
+          const x0 = Math.floor(sx), y0 = Math.floor(sy);
+          const outIdx = (v * outW + u) * 4;
+
+          if (x0 >= 0 && x0 < sw - 1 && y0 >= 0 && y0 < sh - 1) {
+            const dx = sx - x0, dy = sy - y0;
+            const i00 = (y0 * sw + x0) * 4;
+            const i10 = i00 + 4;
+            const i01 = i00 + sw * 4;
+            const i11 = i01 + 4;
+            for (let c = 0; c < 3; c++) {
+              const val =
+                sPix[i00 + c] * (1 - dx) * (1 - dy) +
+                sPix[i10 + c] * dx * (1 - dy) +
+                sPix[i01 + c] * (1 - dx) * dy +
+                sPix[i11 + c] * dx * dy;
+              dPix[outIdx + c] = val;
+            }
+            dPix[outIdx + 3] = 255;
+          } else {
+            dPix[outIdx] = 255; dPix[outIdx + 1] = 255; dPix[outIdx + 2] = 255; dPix[outIdx + 3] = 255;
+          }
+        }
+      }
+      outCtx.putImageData(outImg, 0, 0);
+      return outCanvas;
+    }
+
+    function rotateCanvasBound(srcCanvas, angleDeg) {
+      if (Math.abs(angleDeg) < 0.05) return srcCanvas;
+      const rad = (angleDeg * Math.PI) / 180;
+      const cos = Math.abs(Math.cos(rad));
+      const sin = Math.abs(Math.sin(rad));
+      const w = srcCanvas.width, h = srcCanvas.height;
+      const newW = Math.ceil(w * cos + h * sin);
+      const newH = Math.ceil(w * sin + h * cos);
+
+      const out = document.createElement("canvas");
+      out.width = newW;
+      out.height = newH;
+      const ctx = out.getContext("2d", { willReadFrequently: true });
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, newW, newH);
+      ctx.translate(newW / 2, newH / 2);
+      ctx.rotate(rad);
+      ctx.drawImage(srcCanvas, -w / 2, -h / 2);
+      return out;
+    }
+
+    function enhanceCanvas(srcCanvas, mode) {
+      if (mode === "none") return srcCanvas;
+      const w = srcCanvas.width, h = srcCanvas.height;
+      const out = document.createElement("canvas");
+      out.width = w;
+      out.height = h;
+      const ctx = out.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(srcCanvas, 0, 0);
+      const img = ctx.getImageData(0, 0, w, h);
+      const d = img.data;
+
+      if (mode === "grayscale") {
+        for (let i = 0; i < d.length; i += 4) {
+          const g = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+          const boosted = Math.min(255, Math.max(0, (g - 128) * 1.18 + 132));
+          d[i] = d[i + 1] = d[i + 2] = boosted;
+        }
+        ctx.putImageData(img, 0, 0);
+        return out;
+      }
+
+      if (mode === "bw") {
+        // Otsu threshold for crisp B&W
+        const hist = new Int32Array(256);
+        const gray = new Uint8Array(w * h);
+        for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+          const g = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+          gray[j] = g;
+          hist[g]++;
+        }
+        let total = w * h, sum = 0;
+        for (let t = 0; t < 256; t++) sum += t * hist[t];
+        let sumB = 0, wB = 0, maxVar = 0, thresh = 128;
+        for (let t = 0; t < 256; t++) {
+          wB += hist[t];
+          if (wB === 0) continue;
+          const wF = total - wB;
+          if (wF === 0) break;
+          sumB += t * hist[t];
+          const mB = sumB / wB;
+          const mF = (sum - sumB) / wF;
+          const v = wB * wF * (mB - mF) * (mB - mF);
+          if (v > maxVar) { maxVar = v; thresh = t; }
+        }
+        for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+          const v = gray[j] > thresh ? 255 : 0;
+          d[i] = d[i + 1] = d[i + 2] = v;
+        }
+        ctx.putImageData(img, 0, 0);
+        return out;
+      }
+
+      // "clean": gentle white-balance & contrast boost for scanned documents
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+        if (lum > 210) {
+          // Whiten light paper background while keeping soft anti-aliasing
+          d[i] = Math.min(255, d[i] + 18);
+          d[i + 1] = Math.min(255, d[i + 1] + 18);
+          d[i + 2] = Math.min(255, d[i + 2] + 18);
+        } else {
+          d[i] = Math.min(255, Math.max(0, (d[i] - 128) * 1.15 + 125));
+          d[i + 1] = Math.min(255, Math.max(0, (d[i + 1] - 128) * 1.15 + 125));
+          d[i + 2] = Math.min(255, Math.max(0, (d[i + 2] - 128) * 1.15 + 125));
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return out;
+    }
+
+    function inspectCanvas(canvas, pageIndex) {
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const gray = toGrayscale(ctx.getImageData(0, 0, canvas.width, canvas.height));
+      const { brightness, sharpness } = computeQualityMetrics(gray, canvas.width, canvas.height);
+      const quad = detectDocumentQuad(canvas);
+      const skewTarget = quad ? warpPerspectiveCanvas(canvas, quad) : canvas;
+      const skewAngle = detectSkewAngle(skewTarget);
+
+      const issues = [];
+      if (quad) issues.push("사다리꼴/원근 왜곡 감지됨");
+      if (Math.abs(skewAngle) >= 0.4) issues.push(`수평 기울기 감지 (${skewAngle >= 0 ? "+" : ""}${skewAngle}°)`);
+      if (brightness < 110) issues.push("어두운 배경/조명 부족 감지");
+      if (sharpness < 60) issues.push("흐림(저선명도) 감지");
+      if (issues.length === 0) issues.push("양호 (큰 왜곡 없음)");
+
+      return {
+        page_index: pageIndex,
+        width: canvas.width,
+        height: canvas.height,
+        skew_angle: skewAngle,
+        perspective_detected: Boolean(quad),
+        perspective_corners: quad,
+        brightness,
+        sharpness,
+        issues,
+      };
+    }
+
+    // ---------------- Main Processing Pipeline ----------------
+    async function runPipeline(reprocessOnly = false) {
+      clearError();
+      const autoPerspective = els.autoPerspective.checked;
+      const autoDeskew = els.autoDeskew.checked;
+      const manualVal = els.manualAngle.value.trim();
+      const manualAngle = manualVal !== "" ? parseFloat(manualVal) : null;
+      const enhanceMode = els.enhanceMode.value;
+      const doOcr = els.doOcr.checked;
+      const langs = Array.from(state.selectedLangs);
+
+      try {
+        if (!reprocessOnly) {
+          setLoading(true, "문서를 불러와 상태를 검토하는 중입니다...", "PDF 페이지 렌더링 및 기울기·왜곡 분석 중");
+          state.rawCanvases = await loadFileToCanvases(state.file);
+          state.inspections = state.rawCanvases.map((c, idx) => inspectCanvas(c, idx));
+        }
+
+        const results = [];
+        const allTexts = [];
+        let worker = null;
+
+        if (doOcr) {
+          if (!window.Tesseract) throw new Error("Tesseract.js를 불러오지 못했습니다.");
+          const langStr = langs.join("+") || "eng";
+          setLoading(true, `OCR 엔진(${langStr}) 준비 중...`, "첫 실행 시 언어 모델(.traineddata)을 다운로드합니다.");
+          worker = await Tesseract.createWorker(langStr, 1, {
+            logger: (m) => {
+              if (m.status === "recognizing text") {
+                els.loadingSub.textContent = `텍스트 인식 진행률: ${Math.round((m.progress || 0) * 100)}%`;
+              }
+            },
+          });
+        }
+
+        for (let i = 0; i < state.rawCanvases.length; i++) {
+          const raw = state.rawCanvases[i];
+          const insp = state.inspections[i];
+
+          let corrected = raw;
+          if (autoPerspective && insp.perspective_detected && insp.perspective_corners) {
+            corrected = warpPerspectiveCanvas(corrected, insp.perspective_corners);
+          }
+
+          let appliedAngle = 0;
+          if (manualAngle !== null && !Number.isNaN(manualAngle) && Math.abs(manualAngle) >= 0.05) {
+            appliedAngle = manualAngle;
+          } else if (autoDeskew && Math.abs(insp.skew_angle) >= 0.3) {
+            appliedAngle = insp.skew_angle;
+          }
+
+          if (Math.abs(appliedAngle) >= 0.05) {
+            corrected = rotateCanvasBound(corrected, appliedAngle);
+          }
+          corrected = enhanceCanvas(corrected, enhanceMode);
+
+          let ocrRes = null;
+          if (worker) {
+            setLoading(true, `페이지 ${i + 1}/${state.rawCanvases.length} OCR 인식 중...`, "");
+            const { data } = await worker.recognize(corrected);
+            const words = (data.words || []).filter((w) => w.text && w.text.trim().length > 0);
+            ocrRes = {
+              text: (data.text || "").trim(),
+              confidence: Math.round((data.confidence || 0) * 10) / 10,
+              word_count: words.length,
+              languages_used: langs,
+            };
+            allTexts.push(`=== Page ${i + 1} ===\n${ocrRes.text}`);
+          }
+
+          results.push({
+            page_index: i,
+            inspection: insp,
+            applied_angle: Math.round(appliedAngle * 100) / 100,
+            before_url: raw.toDataURL("image/png"),
+            after_url: corrected.toDataURL("image/png"),
+            corrected_canvas: corrected,
+            ocr: ocrRes,
+          });
+        }
+
+        if (worker) await worker.terminate();
+
+        state.pages = results;
+        state.combinedText = allTexts.join("\n\n");
+        state.currentPage = 0;
+
+        els.emptyState.hidden = true;
+        els.resultsArea.hidden = false;
+        els.reprocessBtn.hidden = false;
+        renderResults();
+      } catch (err) {
+        showError(err.message || "처리 중 오류가 발생했습니다.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function renderResults() {
+      if (!state.pages.length) return;
+      els.pageSelect.innerHTML = "";
+      state.pages.forEach((_, idx) => {
+        const opt = document.createElement("option");
+        opt.value = idx;
+        opt.textContent = `${idx + 1} 페이지`;
+        els.pageSelect.appendChild(opt);
+      });
+      els.pageSelect.value = state.currentPage;
+      els.pageCountLabel.textContent = `/ 총 ${state.pages.length}페이지`;
+      renderCurrentPage();
+    }
+
+    function renderCurrentPage() {
+      const page = state.pages[state.currentPage];
+      if (!page) return;
+      const insp = page.inspection;
+
+      els.issueBadges.innerHTML = "";
+      for (const issue of insp.issues) {
+        const badge = document.createElement("span");
+        badge.className = `badge ${issue.startsWith("양호") ? "badge-ok" : "badge-warn"}`;
+        badge.textContent = issue;
+        els.issueBadges.appendChild(badge);
+      }
+
+      els.mSkew.textContent = `${insp.skew_angle >= 0 ? "+" : ""}${insp.skew_angle}°`;
+      els.mApplied.textContent = `${page.applied_angle >= 0 ? "+" : ""}${page.applied_angle}°`;
+      els.mPerspective.textContent = insp.perspective_detected ? "감지됨 (보정)" : "없음";
+      els.mSize.textContent = `${page.corrected_canvas.width} × ${page.corrected_canvas.height}px`;
+      els.mQuality.textContent = `밝기 ${insp.brightness} / 선명도 ${insp.sharpness}`;
+
+      els.beforeImg.src = page.before_url;
+      els.afterImg.src = page.after_url;
+
+      if (page.ocr) {
+        els.ocrCard.hidden = false;
+        els.ocrStats.textContent = `인식 언어: ${page.ocr.languages_used.join(" + ")} · 단어 수: ${page.ocr.word_count}개 · 평균 신뢰도: ${page.ocr.confidence}%`;
+        els.ocrOutput.value = page.ocr.text || "(인식된 텍스트가 없습니다)";
+      } else {
+        els.ocrCard.hidden = true;
+      }
+    }
+
+    // ---------------- Downloads ----------------
+    function triggerDownload(url, filename) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    els.dlPngBtn.addEventListener("click", () => {
+      const page = state.pages[state.currentPage];
+      if (!page) return;
+      const stem = (state.file?.name || "document").replace(/\.[^.]+$/, "");
+      triggerDownload(page.after_url, `${stem}_page${state.currentPage + 1}_corrected.png`);
+    });
+
+    els.dlTxtBtn.addEventListener("click", () => {
+      const stem = (state.file?.name || "document").replace(/\.[^.]+$/, "");
+      const blob = new Blob([state.combinedText || ""], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, `${stem}_ocr.txt`);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    els.dlPdfBtn.addEventListener("click", () => {
+      if (!window.jspdf || !state.pages.length) return;
+      const { jsPDF } = window.jspdf;
+      const first = state.pages[0].corrected_canvas;
+      const pdf = new jsPDF({
+        orientation: first.width > first.height ? "landscape" : "portrait",
+        unit: "px",
+        format: [first.width, first.height],
+      });
+
+      state.pages.forEach((p, idx) => {
+        const c = p.corrected_canvas;
+        if (idx > 0) {
+          pdf.addPage([c.width, c.height], c.width > c.height ? "landscape" : "portrait");
+        }
+        pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, c.width, c.height);
+      });
+      const stem = (state.file?.name || "document").replace(/\.[^.]+$/, "");
+      pdf.save(`${stem}_corrected.pdf`);
+    });
+
+    // ---------------- Events ----------------
+    function handleFileSelect(file) {
+      if (!file) return;
+      const ext = file.name.split(".").pop().toLowerCase();
+      if (!["pdf", "jpg", "jpeg", "png"].includes(ext)) {
+        showError("지원하지 않는 파일 형식입니다. PDF, JPG, JPEG, PNG 파일만 업로드해 주세요.");
+        return;
+      }
+      clearError();
+      state.file = file;
+      els.selectedFileName.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+      els.processBtn.disabled = false;
+    }
+
+    els.dropZone.addEventListener("click", () => els.fileInput.click());
+    els.dropZone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); els.fileInput.click(); }
+    });
+    els.fileInput.addEventListener("change", (e) => handleFileSelect(e.target.files[0]));
+    els.dropZone.addEventListener("dragover", (e) => { e.preventDefault(); els.dropZone.classList.add("dragover"); });
+    els.dropZone.addEventListener("dragleave", () => els.dropZone.classList.remove("dragover"));
+    els.dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      els.dropZone.classList.remove("dragover");
+      handleFileSelect(e.dataTransfer.files[0]);
+    });
+
+    els.clearAngleBtn.addEventListener("click", () => { els.manualAngle.value = ""; });
+    els.processBtn.addEventListener("click", () => runPipeline(false));
+    els.reprocessBtn.addEventListener("click", () => runPipeline(true));
+
+    els.pageSelect.addEventListener("change", (e) => {
+      state.currentPage = Number(e.target.value);
+      renderCurrentPage();
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        els.previewGrid.className = `preview-grid view-${btn.dataset.view}`;
+      });
+    });
+
+    els.copyPageOcrBtn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(els.ocrOutput.value);
+      els.copyPageOcrBtn.textContent = "복사됨!";
+      setTimeout(() => (els.copyPageOcrBtn.textContent = "현재 페이지 복사"), 1500);
+    });
+
+    els.copyAllOcrBtn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(state.combinedText || "");
+      els.copyAllOcrBtn.textContent = "복사됨!";
+      setTimeout(() => (els.copyAllOcrBtn.textContent = "전체 페이지 복사"), 1500);
+    });
+
+    els.openLangModalBtn.addEventListener("click", () => {
+      els.langModalStatus.textContent = "";
+      renderLanguageModal();
+      els.langModal.showModal();
+    });
+    els.closeLangModalBtn.addEventListener("click", () => els.langModal.close());
+
+    els.customInstallForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      addLanguage(els.customCode.value, els.customName.value, els.customName.value);
+      els.customCode.value = "";
+      els.customName.value = "";
+    });
+
+    renderLanguageChips();
+  </script>
+</body>
+</html>
