@@ -16,6 +16,9 @@ Python 서버 버전은 OpenCV·Tesseract 같은 네이티브 프로그램이 �
 ## A. Cloudflare Workers로 배포
 
 ### 배포 결과물
+현재 운영 중인 주소: https://docscan-studio.ldk221.workers.dev
+
+포크해서 새로 배포하면 아래 형태의 주소가 생깁니다.
 ```
 https://docscan-studio.<계정>.workers.dev/            ← 브라우저 전용 앱
 https://docscan-studio.<계정>.workers.dev/install     ← Windows/macOS 설치 안내

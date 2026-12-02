@@ -2,7 +2,7 @@
 # DocScan Studio — macOS 설치 스크립트 (Apple Silicon / Intel 공통)
 #
 # 사용법 (터미널에 붙여넣기):
-#   bash -c "$(curl -fsSL https://<배포주소>/downloads/install-mac.sh)"
+#   bash -c "$(curl -fsSL https://docscan-studio.ldk221.workers.dev/downloads/install-mac.sh)"
 # 또는 저장소를 받은 뒤:
 #   bash scripts/install-mac.sh
 #

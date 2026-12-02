@@ -18,6 +18,8 @@
 
 ## 사용 방법 한눈에 보기
 
+> **바로 사용하기:** https://docscan-studio.ldk221.workers.dev  ·  **PC 설치 안내:** https://docscan-studio.ldk221.workers.dev/install
+
 | 방식 | 대상 | 설치 |
 |---|---|---|
 | **웹 버전** (Cloudflare 배포) | 누구나 | 필요 없음 — 최신 Chrome / Edge / Safari / Firefox |
@@ -42,14 +44,14 @@ npm run deploy
 ### 2. PC 설치 버전 — Windows
 PowerShell에서:
 ```powershell
-powershell -ExecutionPolicy Bypass -c "irm https://<배포주소>/downloads/install-windows.ps1 | iex"
+powershell -ExecutionPolicy Bypass -c "irm https://docscan-studio.ldk221.workers.dev/downloads/install-windows.ps1 | iex"
 ```
 또는 저장소를 내려받아 `scripts\install-windows.bat` 더블클릭. Python 3.12 · Tesseract OCR(winget) 설치 → 가상환경 구성 → 바탕화면 아이콘 생성까지 자동으로 진행됩니다. 실행은 바탕화면의 **DocScan Studio** (또는 `scripts\start-windows.bat`).
 
 ### 3. PC 설치 버전 — macOS
 터미널에서:
 ```bash
-bash -c "$(curl -fsSL https://<배포주소>/downloads/install-mac.sh)"
+bash -c "$(curl -fsSL https://docscan-studio.ldk221.workers.dev/downloads/install-mac.sh)"
 ```
 또는 저장소에서 `bash scripts/install-mac.sh`. Homebrew · Python 3.12 · Tesseract 설치 → 가상환경 구성 → 바탕화면 아이콘 생성. 실행은 바탕화면의 **DocScan Studio** (또는 `scripts/start-mac.command`).
 

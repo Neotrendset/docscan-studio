@@ -1,6 +1,6 @@
 # DocScan Studio PC 설치 안내 (Windows / macOS)
 
-> 설치 없이 쓰려면 배포된 웹 주소를 브라우저(Chrome · Edge · Safari · Firefox 최신 버전)로 열기만 하면 됩니다.
+> 설치 없이 쓰려면 [https://docscan-studio.ldk221.workers.dev](https://docscan-studio.ldk221.workers.dev) 를 브라우저(Chrome · Edge · Safari · Firefox 최신 버전)로 열기만 하면 됩니다.
 > 아래는 더 정밀한 보정과 오프라인 사용을 위한 **PC 설치 버전** 안내입니다. 배포 사이트의 `/install` 페이지에도 같은 내용이 있습니다.
 
 ## 설치되는 것
@@ -21,7 +21,7 @@
 1. 시작 메뉴에서 **PowerShell** 실행 (관리자 권한 불필요)
 2. 붙여넣고 Enter:
    ```powershell
-   powershell -ExecutionPolicy Bypass -c "irm https://<배포주소>/downloads/install-windows.ps1 | iex"
+   powershell -ExecutionPolicy Bypass -c "irm https://docscan-studio.ldk221.workers.dev/downloads/install-windows.ps1 | iex"
    ```
 3. "이 앱이 디바이스를 변경하도록 허용하시겠어요?" → **예**
 4. `Done!` 이 나오면 완료. 바탕화면에 **DocScan Studio** 아이콘이 생깁니다.
@@ -41,7 +41,7 @@
 1. Spotlight(⌘ + Space)에서 **터미널** 실행
 2. 붙여넣고 Return:
    ```bash
-   bash -c "$(curl -fsSL https://<배포주소>/downloads/install-mac.sh)"
+   bash -c "$(curl -fsSL https://docscan-studio.ldk221.workers.dev/downloads/install-mac.sh)"
    ```
 3. Homebrew를 처음 설치하면 Mac 로그인 암호를 묻습니다 (입력이 화면에 안 보이는 것이 정상). 개발자 도구 설치 창이 뜨면 **설치**.
 4. `설치 완료!` 가 나오면 완료. 바탕화면에 **DocScan Studio** 아이콘이 생깁니다.

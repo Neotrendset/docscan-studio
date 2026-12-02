@@ -1,7 +1,7 @@
 # DocScan Studio - Windows installer (Windows 10 / 11)
 #
 # One-line install (PowerShell):
-#   powershell -ExecutionPolicy Bypass -c "irm https://<your-site>/downloads/install-windows.ps1 | iex"
+#   powershell -ExecutionPolicy Bypass -c "irm https://docscan-studio.ldk221.workers.dev/downloads/install-windows.ps1 | iex"
 # Or from a downloaded copy of the repository: double-click scripts\install-windows.bat
 #
 # What it does: installs Python 3.12 and Tesseract OCR with winget, downloads the app,

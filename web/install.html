@@ -207,7 +207,7 @@
 
   <script>
     (function () {
-      var origin = /^https?:/.test(location.protocol) ? location.origin : "https://<배포-주소>";
+      var origin = /^https?:/.test(location.protocol) ? location.origin : "https://docscan-studio.ldk221.workers.dev";
       var cmds = {
         win: 'powershell -ExecutionPolicy Bypass -c "irm ' + origin + '/downloads/install-windows.ps1 | iex"',
         mac: 'bash -c "$(curl -fsSL ' + origin + '/downloads/install-mac.sh)"'
