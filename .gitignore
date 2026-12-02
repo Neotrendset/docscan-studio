@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 jobs/
 .DS_Store
+
+# Cloudflare / Node
+node_modules/
+dist/
+.wrangler/

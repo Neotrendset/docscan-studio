@@ -1,0 +1,10 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/downloads/*
+  Cache-Control: no-cache
+
+/downloads/*.ps1
+  Content-Type: text/plain; charset=utf-8

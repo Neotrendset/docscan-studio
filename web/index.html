@@ -7,7 +7,7 @@
   <!-- Client-side libraries (PDF.js, jsPDF, Tesseract.js) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -50,6 +50,7 @@
       z-index: 10;
     }
 
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
     .brand { display: flex; align-items: center; gap: 12px; }
     .logo {
       width: 40px; height: 40px; border-radius: 10px;
@@ -236,6 +237,7 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <a class="btn btn-ghost" href="/install">PC 설치 안내</a>
       <button id="openLangModalBtn" class="btn btn-secondary" type="button">+ 언어 추가 / 관리</button>
     </div>
   </header>

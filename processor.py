@@ -3,6 +3,8 @@ from __future__ import annotations
 import io
 import math
 import os
+import shutil
+import sys
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,50 @@ import fitz  # PyMuPDF
 import numpy as np
 import pytesseract
 from PIL import Image, ImageOps
+
+
+def _configure_tesseract_binary() -> None:
+    """Find the Tesseract executable even when it is not on PATH.
+
+    Windows installers (UB Mannheim) put it in Program Files without always
+    updating PATH, and macOS apps launched outside a login shell may miss the
+    Homebrew bin directory. TESSERACT_CMD overrides everything.
+    """
+    override = os.environ.get("TESSERACT_CMD")
+    if override:
+        pytesseract.pytesseract.tesseract_cmd = override
+        return
+    if shutil.which("tesseract"):
+        return
+    if sys.platform.startswith("win"):
+        candidates = [
+            Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Tesseract-OCR" / "tesseract.exe",
+            Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Tesseract-OCR" / "tesseract.exe",
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Tesseract-OCR" / "tesseract.exe",
+        ]
+    else:
+        candidates = [Path("/opt/homebrew/bin/tesseract"), Path("/usr/local/bin/tesseract"), Path("/usr/bin/tesseract")]
+    for candidate in candidates:
+        if candidate.is_file():
+            pytesseract.pytesseract.tesseract_cmd = str(candidate)
+            return
+
+
+_configure_tesseract_binary()
+
+
+def _tessdata_config(config: str, tessdata_dir: str | None) -> str:
+    """Point Tesseract at our bundled language data.
+
+    On Windows, pytesseract splits the config string non-POSIX style, so a
+    quoted --tessdata-dir breaks on paths with spaces; use TESSDATA_PREFIX there.
+    """
+    if not tessdata_dir or not os.path.isdir(tessdata_dir):
+        return config
+    if sys.platform.startswith("win"):
+        os.environ["TESSDATA_PREFIX"] = tessdata_dir
+        return config
+    return config + f' --tessdata-dir "{tessdata_dir}"'
 
 
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png"}
@@ -186,9 +232,7 @@ def detect_skew_angle(image_bgr: np.ndarray) -> float:
 def detect_orientation(image_bgr: np.ndarray, tessdata_dir: str | None = None) -> int:
     """Detect 0/90/180/270 orientation via Tesseract OSD if available."""
     try:
-        config = "--psm 0"
-        if tessdata_dir and os.path.isdir(tessdata_dir):
-            config += f' --tessdata-dir "{tessdata_dir}"'
+        config = _tessdata_config("--psm 0", tessdata_dir)
         rgb = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
         osd = pytesseract.image_to_osd(rgb, config=config, output_type=pytesseract.Output.DICT)
         rotate = int(osd.get("rotate", 0))
@@ -394,9 +438,7 @@ def run_ocr(
         languages = ["eng"]
     lang_str = "+".join(languages)
 
-    config = "--oem 3 --psm 3"
-    if tessdata_dir and os.path.isdir(tessdata_dir):
-        config += f' --tessdata-dir "{tessdata_dir}"'
+    config = _tessdata_config("--oem 3 --psm 3", tessdata_dir)
 
     rgb = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
     text = pytesseract.image_to_string(rgb, lang=lang_str, config=config).strip()

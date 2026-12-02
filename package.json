@@ -1,0 +1,14 @@
+{
+  "name": "docscan-studio",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DocScan Studio — Cloudflare Workers 배포용 (브라우저 전용 버전 + PC 설치 안내)",
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.40.0"
+  }
+}

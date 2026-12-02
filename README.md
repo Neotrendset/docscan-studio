@@ -16,36 +16,62 @@
 
 ---
 
+## 사용 방법 한눈에 보기
+
+| 방식 | 대상 | 설치 |
+|---|---|---|
+| **웹 버전** (Cloudflare 배포) | 누구나 | 필요 없음 — 최신 Chrome / Edge / Safari / Firefox |
+| **PC 설치 버전** | 정밀 보정·대량 PDF·오프라인 사용 | Windows / macOS 설치 스크립트 1회 실행 |
+| **Docker** | 서버 운영자 | Docker |
+
+- Cloudflare 배포 방법: [DEPLOY.md](DEPLOY.md)
+- PC 설치 상세 안내: [INSTALL.md](INSTALL.md) (배포 사이트의 `/install` 페이지와 같은 내용)
+
 ## 실행 방법
 
-### 1. 로컬 실행 (macOS / Linux / Windows)
-1. [Tesseract OCR](https://github.com/tesseract-ocr/tesseract)을 설치합니다. (macOS: `brew install tesseract`, Windows: UB Mannheim 설치 프로그램, Ubuntu: `sudo apt install tesseract-ocr`)
-2. 가상환경에서 의존성을 설치하고 서버를 실행합니다:
+### 1. 웹 버전 (설치 불필요)
+`web/index.html` 은 서버 없이 브라우저만으로 동작하는 버전입니다 (PDF.js · jsPDF · Tesseract.js). Cloudflare Workers에 배포하면 사용자는 주소만 열면 됩니다.
+
+```bash
+npm install
+npx wrangler login
+npm run deploy
+```
+파일을 직접 더블클릭해서 열어도 동작합니다.
+
+### 2. PC 설치 버전 — Windows
+PowerShell에서:
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://<배포주소>/downloads/install-windows.ps1 | iex"
+```
+또는 저장소를 내려받아 `scripts\install-windows.bat` 더블클릭. Python 3.12 · Tesseract OCR(winget) 설치 → 가상환경 구성 → 바탕화면 아이콘 생성까지 자동으로 진행됩니다. 실행은 바탕화면의 **DocScan Studio** (또는 `scripts\start-windows.bat`).
+
+### 3. PC 설치 버전 — macOS
+터미널에서:
+```bash
+bash -c "$(curl -fsSL https://<배포주소>/downloads/install-mac.sh)"
+```
+또는 저장소에서 `bash scripts/install-mac.sh`. Homebrew · Python 3.12 · Tesseract 설치 → 가상환경 구성 → 바탕화면 아이콘 생성. 실행은 바탕화면의 **DocScan Studio** (또는 `scripts/start-mac.command`).
+
+### 4. 수동 설치 (모든 OS)
+1. [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) 설치 (macOS: `brew install tesseract`, Windows: `winget install UB-Mannheim.TesseractOCR`, Ubuntu: `sudo apt install tesseract-ocr`)
+2. Python 3.10~3.12 가상환경에서:
    ```bash
    python -m venv .venv
    # macOS/Linux: source .venv/bin/activate
    # Windows: .venv\Scripts\activate
    pip install -r requirements.txt
-   uvicorn app:app --host 0.0.0.0 --port 8000
+   uvicorn app:app --host 127.0.0.1 --port 8000
    ```
-3. 브라우저에서 `http://localhost:8000`으로 접속합니다.
+3. 브라우저에서 `http://localhost:8000` 접속
 
-### 2. Docker로 실행 (OS 완전 무관)
+Tesseract가 PATH에 없어도 Windows 기본 설치 경로와 macOS Homebrew 경로는 자동으로 찾습니다. 다른 위치라면 환경 변수 `TESSERACT_CMD` 로 지정하세요.
+
+### 5. Docker로 실행 (OS 완전 무관)
 ```bash
 docker compose up --build
 ```
 이후 브라우저에서 `http://localhost:8000`으로 접속합니다.
 
-### 3. Cloudflare Tunnel로 외부 HTTPS 공개
-로컬 또는 사내 서버에서 앱을 실행한 뒤, `cloudflared`로 Cloudflare HTTPS 주소로 연결할 수 있습니다:
-```bash
-# 빠른 임시 터널 (계정 불필요)
-cloudflared tunnel --url http://127.0.0.1:8000
-
-# 본인 Cloudflare 도메인 연결 (영구 터널)
-cloudflared tunnel login
-cloudflared tunnel create docscan-studio
-cloudflared tunnel route dns docscan-studio docscan.yourdomain.com
-cloudflared tunnel run --url http://127.0.0.1:8000 docscan-studio
-```
-
+### 6. Cloudflare Tunnel로 PC 설치 버전 공유
+앱을 켠 뒤 `scripts/share-mac.command` 또는 `scripts\share-windows.bat` 을 실행하면 `https://xxxx.trycloudflare.com` 임시 주소가 생깁니다. 고정 도메인 연결은 [DEPLOY.md](DEPLOY.md#b-cloudflare-tunnel로-python-서버-버전-공개) 참고.
