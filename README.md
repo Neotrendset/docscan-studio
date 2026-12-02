@@ -35,3 +35,17 @@
 docker compose up --build
 ```
 이후 브라우저에서 `http://localhost:8000`으로 접속합니다.
+
+### 3. Cloudflare Tunnel로 외부 HTTPS 공개
+로컬 또는 사내 서버에서 앱을 실행한 뒤, `cloudflared`로 Cloudflare HTTPS 주소로 연결할 수 있습니다:
+```bash
+# 빠른 임시 터널 (계정 불필요)
+cloudflared tunnel --url http://127.0.0.1:8000
+
+# 본인 Cloudflare 도메인 연결 (영구 터널)
+cloudflared tunnel login
+cloudflared tunnel create docscan-studio
+cloudflared tunnel route dns docscan-studio docscan.yourdomain.com
+cloudflared tunnel run --url http://127.0.0.1:8000 docscan-studio
+```
+
